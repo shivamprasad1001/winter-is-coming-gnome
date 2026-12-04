@@ -18,6 +18,11 @@
       <summary>Hang fairy lights</summary>
       <description>Display animated twinkling fairy lights along the top edge of open windows.</description>
     </key>
+    <key name="frost-edges" type="b">
+      <default>false</default>
+      <summary>Freeze window edges</summary>
+      <description>Grow a layer of frost and ice crystals inward from the edges of open windows.</description>
+    </key>
     <key name="snow-on-windows" type="b">
       <default>true</default>
       <summary>Settle snow on windows</summary>

@@ -48,6 +48,13 @@ export default class WinterIsComingPreferences extends ExtensionPreferences {
         });
         settings.bind('fairy-lights', lightsRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         snowGroup.add(lightsRow);
+
+        const frostRow = new Adw.SwitchRow({
+            title: 'Frozen window edges',
+            subtitle: 'Frost and ice crystals slowly grow inward from the edges of open windows',
+        });
+        settings.bind('frost-edges', frostRow, 'active', Gio.SettingsBindFlags.DEFAULT);
+        snowGroup.add(frostRow);
         page.add(snowGroup);
 
         const musicGroup = new Adw.PreferencesGroup({

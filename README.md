@@ -45,6 +45,7 @@ It runs fully offline. No telemetry, no network requests, no downloads.
 | ⚪ | **Snowballs** | Slide the mouse sideways over snow to roll a ball. Push balls into each other, or click and drag to carry and throw them. |
 | ⛄ | **Snowmen** | Stack three balls to build a snowman with coal eyes, a carrot nose, a smile, a red scarf, buttons and stick arms. |
 | ✨ | **Fairy lights** | Twinkling coloured bulbs on a swinging wire along the top of every window. |
+| 🧊 | **Frozen window edges** | Frost and ice crystals slowly grow inward from the edges of your windows. Hidden behind windows in front, skipped for fullscreen, and drawn only when it changes, so it costs almost nothing while idle. |
 | 🎵 | **Local music** | Pick an audio file already on your device and control it from the top bar. File, autoplay and volume are remembered. |
 | ⚡ | **Low overhead** | GPU-batched `Cogl.Texture2D` sprites for flakes and bulbs, plus dirty-checked narrow Cairo strips for snow piles and snowballs. |
 | 🧩 | **Native integration** | Top-bar menu, GTK4 / Libadwaita preferences, GSettings persistence, and automatic hiding during the Overview and lock screen. |
@@ -117,6 +118,7 @@ Click the **❄** indicator in the GNOME top bar.
 | **Pause snow / Resume snow** | Stop or restart the snowfall. |
 | **Snow amount** | `Light` (80) · `Medium` (160) · `Heavy` (320) flakes. |
 | **Fairy lights ✨** | Toggle the lights on window tops. |
+| **Frozen window edges 🧊** | Toggle the frost on window edges. |
 | **Play selected song / Pause music / Stop music** | Control your chosen local audio track. |
 | **Clear snow** | Remove all piled snow and snowballs. |
 | **How to play** | Open the quick tips dialog. |

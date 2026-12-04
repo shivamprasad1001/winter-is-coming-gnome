@@ -58,6 +58,7 @@ export default class WinterIsComingExtension extends Extension {
         this._world = new SnowWorld(stageW, stageH);
         this._world.lightsOn = this._settings.get_boolean('fairy-lights');
         this._world.frostOn = this._settings.get_boolean('frost-edges');
+        this._world.windowSnow = this._snowOnWindows;
         this._renderer = new SnowRenderer();
         this._atlas = new GpuSpriteAtlas();
 
@@ -162,6 +163,7 @@ export default class WinterIsComingExtension extends Extension {
             }),
             this._settings.connect('changed::snow-on-windows', () => {
                 this._snowOnWindows = this._settings.get_boolean('snow-on-windows');
+                if (this._world) this._world.windowSnow = this._snowOnWindows;
             }),
         ];
 
@@ -405,7 +407,7 @@ export default class WinterIsComingExtension extends Extension {
 
         this._world.update(
             dt,
-            () => (this._snowOnWindows ? this._readWindows() : []),
+            () => (this._snowOnWindows || this._world.frostOn ? this._readWindows() : []),
             () => this._cachedTaskbarTop,
             ptrX,
             ptrY

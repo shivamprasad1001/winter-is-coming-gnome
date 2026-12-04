@@ -149,6 +149,14 @@ function testFrostedEdges() {
     world.update(0.1, () => wins, () => null, 0, 0);
     assert(world.frost.size === 0, 'Turning frost off removes it');
 
+    // Frost is independent of the "settle snow on windows" setting.
+    const solo = new SnowWorld(1280, 720);
+    solo.frostOn = true;
+    solo.windowSnow = false;
+    for (let i = 0; i < 6; i++) solo.update(0.1, () => wins, () => null, 0, 0);
+    assert(solo.frost.has(1) && solo.frost.has(2), 'Frost works with window snow turned off');
+    assert(solo.piles.size === 0, 'No snow piles are created when window snow is off');
+
     const a = new FrostEdge(0, 0, 400, 300, 42);
     const b = new FrostEdge(0, 0, 400, 300, 42);
     assert(a.dots[0].length === b.dots[0].length && a.dots[0][7] === b.dots[0][7], 'Frost layout is deterministic');

@@ -1,5 +1,5 @@
 import Cairo from 'cairo';
-import { Cfg, SNOW_AMOUNTS, SnowWorld, Snowball } from '../lib/snowWorld.js';
+import { Cfg, FrostEdge, SNOW_AMOUNTS, SnowWorld, Snowball } from '../lib/snowWorld.js';
 import { SnowRenderer } from '../lib/renderer.js';
 
 function assert(cond, msg) {
@@ -109,8 +109,63 @@ function testFairyLightsAndCairoRender() {
     renderer.destroy();
 }
 
+function testFrostedEdges() {
+    const world = new SnowWorld(1280, 720);
+    assert(world.frost.size === 0, 'No frost while the feature is off');
+
+    world.frostOn = true;
+    // Window 1 is in front and overlaps the right side of window 2; window 3 is fullscreen.
+    const wins = [
+        { id: 1, l: 500, t: 150, r: 900, b: 450, width: 400 },
+        { id: 2, l: 100, t: 100, r: 700, b: 500, width: 600 },
+        { id: 3, l: 0, t: 0, r: 1280, b: 720, width: 1280, fs: true },
+    ];
+    world.update(0.1, () => wins, () => null, 0, 0);
+    world.update(0.1, () => wins, () => null, 0, 0);
+    assert(world.frost.has(1) && world.frost.has(2), 'Frost is created for normal windows');
+    assert(!world.frost.has(3), 'Fullscreen windows are not frosted');
+
+    const f2 = world.frost.get(2);
+    assert(f2.level < 1, 'Frost starts partially grown');
+    for (let i = 0; i < 24 * 4; i++) world.update(1 / 24, () => wins, () => null, 0, 0);
+    assert(f2.level === 1, 'Frost finishes growing');
+    assert(f2.occ.length === 1 && f2.occ[0].l === 500, 'Back window records the window in front of it');
+    assert(world.frost.get(1).occ.length === 0, 'Front window has nothing in front of it');
+
+    // Size change regenerates the frost but keeps its growth progress.
+    const resized = wins.map((w) => (w.id === 2 ? { ...w, r: 760, width: 660 } : w));
+    world.update(0.1, () => resized, () => null, 0, 0);
+    world.update(0.1, () => resized, () => null, 0, 0);
+    const f2b = world.frost.get(2);
+    assert(f2b !== f2 && f2b.w === 660 && f2b.level === 1, 'Resized window keeps a fully grown frost');
+
+    // Moving a window briefly hides its frost.
+    const moved = resized.map((w) => (w.id === 2 ? { ...w, l: 140, r: 800 } : w));
+    world.update(0.1, () => moved, () => null, 0, 0);
+    world.update(0.1, () => moved, () => null, 0, 0);
+    assert(world.t < world.frost.get(2).hideUntil, 'Moving window hides frost while it moves');
+
+    world.frostOn = false;
+    world.update(0.1, () => wins, () => null, 0, 0);
+    assert(world.frost.size === 0, 'Turning frost off removes it');
+
+    const a = new FrostEdge(0, 0, 400, 300, 42);
+    const b = new FrostEdge(0, 0, 400, 300, 42);
+    assert(a.dots[0].length === b.dots[0].length && a.dots[0][7] === b.dots[0][7], 'Frost layout is deterministic');
+
+    world.frostOn = true;
+    for (let i = 0; i < 24 * 4; i++) world.update(1 / 24, () => wins, () => null, 0, 0);
+    const surf = new Cairo.ImageSurface(Cairo.Format.ARGB32, 1280, 720);
+    const cr = new Cairo.Context(surf);
+    const renderer = new SnowRenderer();
+    renderer.renderWorld(cr, world);
+    cr.$dispose();
+    renderer.destroy();
+}
+
 testFlakesAndPiles();
 testOcclusionAndWindowFling();
 testRollPushStackSnowman();
 testFairyLightsAndCairoRender();
+testFrostedEdges();
 print('ALL_TESTS_PASSED');

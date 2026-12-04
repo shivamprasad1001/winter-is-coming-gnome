@@ -57,6 +57,7 @@ export default class WinterIsComingExtension extends Extension {
 
         this._world = new SnowWorld(stageW, stageH);
         this._world.lightsOn = this._settings.get_boolean('fairy-lights');
+        this._world.frostOn = this._settings.get_boolean('frost-edges');
         this._renderer = new SnowRenderer();
         this._atlas = new GpuSpriteAtlas();
 
@@ -71,6 +72,11 @@ export default class WinterIsComingExtension extends Extension {
         this._backFlakes.set_size(stageW, stageH);
         this._backFlakes.add_effect(new FlakeLayerEffect(this._atlas, this._world, 'back'));
         this._overlayRoot.add_child(this._backFlakes);
+
+        this._frostGroup = new St.Widget({ reactive: false, can_focus: false });
+        this._frostGroup.set_size(stageW, stageH);
+        this._overlayRoot.add_child(this._frostGroup);
+        this._frostStrips = new Map();
 
         this._pilesGroup = new St.Widget({ reactive: false, can_focus: false });
         this._pilesGroup.set_size(stageW, stageH);
@@ -113,6 +119,8 @@ export default class WinterIsComingExtension extends Extension {
             this._overlayDestroyedId = 0;
             this._overlayRoot = null;
             this._backFlakes = null;
+            this._frostGroup = null;
+            this._frostStrips.clear();
             this._pilesGroup = null;
             this._groundStrip = null;
             this._bulbsActor = null;
@@ -145,6 +153,11 @@ export default class WinterIsComingExtension extends Extension {
                 if (!this._world) return;
                 this._world.lightsOn = this._settings.get_boolean('fairy-lights');
                 for (const entry of this._winStrips.values()) entry.forceRepaint = true;
+                this._indicator?.syncState();
+            }),
+            this._settings.connect('changed::frost-edges', () => {
+                if (!this._world) return;
+                this._world.frostOn = this._settings.get_boolean('frost-edges');
                 this._indicator?.syncState();
             }),
             this._settings.connect('changed::snow-on-windows', () => {
@@ -234,6 +247,8 @@ export default class WinterIsComingExtension extends Extension {
         }
 
         this._winStrips.clear();
+        this._frostStrips?.clear();
+        this._frostGroup = null;
         this._backFlakes = null;
         this._pilesGroup = null;
         this._groundStrip = null;
@@ -264,6 +279,16 @@ export default class WinterIsComingExtension extends Extension {
 
     get lightsOn() {
         return this._world ? this._world.lightsOn : false;
+    }
+
+    get frostOn() {
+        return this._world ? this._world.frostOn : false;
+    }
+
+    setFrostOn(on) {
+        if (!this._world) return;
+        this._world.frostOn = Boolean(on);
+        this._settings?.set_boolean('frost-edges', this._world.frostOn);
     }
 
     togglePaused() {
@@ -407,7 +432,72 @@ export default class WinterIsComingExtension extends Extension {
         if (allowPileRepaint) this._pileRepaintAcc = 0;
 
         this._syncPilesAndWires(allowPileRepaint);
+        this._syncFrost();
         this._syncBalls();
+    }
+
+    _syncFrost() {
+        if (!this._frostGroup) return;
+        const D = Cfg.FrostDepth;
+
+        for (const [id, entry] of this._frostStrips.entries()) {
+            if (!this._world.frost.has(id)) {
+                for (const a of entry.actors) a.destroy();
+                this._frostStrips.delete(id);
+            }
+        }
+
+        for (const [id, f] of this._world.frost.entries()) {
+            let entry = this._frostStrips.get(id);
+            if (!entry) {
+                const actors = [0, 1, 2, 3].map((side) => new StripDrawingArea((cr) => {
+                    const fr = this._world?.frost.get(id);
+                    if (fr && this._renderer) this._renderer.drawFrostSide(cr, fr, side);
+                }));
+                for (const a of actors) this._frostGroup.add_child(a);
+                entry = { actors, f: null, hidden: true };
+                this._frostStrips.set(id, entry);
+            }
+
+            // Hide while the window is being moved or resized so the frost never lags behind it.
+            const hide = f.step === 0 || this._world.t < f.hideUntil;
+            if (hide) {
+                if (!entry.hidden) {
+                    for (const a of entry.actors) a.hide();
+                    entry.hidden = true;
+                }
+                continue;
+            }
+
+            if (entry.gl !== f.l || entry.gt !== f.t || entry.gw !== f.w || entry.gh !== f.h) {
+                entry.gl = f.l;
+                entry.gt = f.t;
+                entry.gw = f.w;
+                entry.gh = f.h;
+                const geom = [
+                    [f.l, f.t, f.w, D],
+                    [f.l, f.t + f.h - D, f.w, D],
+                    [f.l, f.t, D, f.h],
+                    [f.l + f.w - D, f.t, D, f.h],
+                ];
+                for (let i = 0; i < 4; i++) {
+                    const a = entry.actors[i];
+                    const [x, y, w, h] = geom[i];
+                    a.set_position(x, y);
+                    a.set_size(Math.max(1, w), Math.max(1, h));
+                }
+            }
+
+            if (entry.hidden || entry.f !== f || f.dirty) {
+                for (const a of entry.actors) {
+                    a.show();
+                    a.queue_repaint();
+                }
+                entry.hidden = false;
+                entry.f = f;
+                f.dirty = false;
+            }
+        }
     }
 
     _syncPilesAndWires(allowPileRepaint) {
@@ -563,6 +653,7 @@ export default class WinterIsComingExtension extends Extension {
                 r: rect.x + rect.width,
                 b: rect.y + rect.height,
                 width: rect.width,
+                fs: typeof mw.is_fullscreen === 'function' && mw.is_fullscreen(),
             });
         }
         return wins;

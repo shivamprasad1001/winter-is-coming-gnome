@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [Unreleased]
+
+### Added
+- Frozen window edges: frost and ice crystals slowly grow inward from the edges of open windows. Toggle it from the ❄ menu or Preferences (`frost-edges` setting, off by default). Frost is hidden behind windows in front, skips fullscreen windows, and disappears briefly while a window is moved or resized so it never lags behind.
+
 ## [1.0.0] - 2026-11-27
 
 ### Added

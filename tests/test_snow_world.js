@@ -126,18 +126,28 @@ function testFrostedEdges() {
     assert(!world.frost.has(3), 'Fullscreen windows are not frosted');
 
     const f2 = world.frost.get(2);
-    assert(f2.level < 1, 'Frost starts partially grown');
-    for (let i = 0; i < 24 * 4; i++) world.update(1 / 24, () => wins, () => null, 0, 0);
-    assert(f2.level === 1, 'Frost finishes growing');
+    assert(f2.alpha > 0 && f2.alpha < 1, 'Frost fades in gradually');
+    let last = f2.alpha;
+    for (let i = 0; i < 24 * 5; i++) {
+        world.update(1 / 24, () => wins, () => null, 0, 0);
+        assert(f2.alpha >= last - 1e-9, 'Frost fade-in never goes backwards');
+        last = f2.alpha;
+    }
+    assert(f2.alpha === 1, 'Frost finishes freezing');
     assert(f2.occ.length === 1 && f2.occ[0].l === 500, 'Back window records the window in front of it');
     assert(world.frost.get(1).occ.length === 0, 'Front window has nothing in front of it');
+    assert(f2.glints.length >= 15 && f2.icicles.length >= 12, 'Frost has glints and icicles');
+    for (let i = 0; i < f2.icicles.length; i += 4) {
+        assert(f2.icicles[i + 2] <= Cfg.IcicleMax && f2.icicles[i] > 0 && f2.icicles[i] < f2.w, 'Icicles stay within the window width and max length');
+    }
 
-    // Size change regenerates the frost but keeps its growth progress.
+    // Size change regenerates the frost but keeps it frozen, fading back in gently.
     const resized = wins.map((w) => (w.id === 2 ? { ...w, r: 760, width: 660 } : w));
     world.update(0.1, () => resized, () => null, 0, 0);
     world.update(0.1, () => resized, () => null, 0, 0);
     const f2b = world.frost.get(2);
-    assert(f2b !== f2 && f2b.w === 660 && f2b.level === 1, 'Resized window keeps a fully grown frost');
+    assert(f2b !== f2 && f2b.w === 660 && f2b.grow === 1, 'Resized window keeps its frost');
+    assert(f2b.alpha < 1, 'Resized window frost fades back in');
 
     // Moving a window briefly hides its frost.
     const moved = resized.map((w) => (w.id === 2 ? { ...w, l: 140, r: 800 } : w));
@@ -162,11 +172,12 @@ function testFrostedEdges() {
     assert(a.dots[0].length === b.dots[0].length && a.dots[0][7] === b.dots[0][7], 'Frost layout is deterministic');
 
     world.frostOn = true;
-    for (let i = 0; i < 24 * 4; i++) world.update(1 / 24, () => wins, () => null, 0, 0);
+    for (let i = 0; i < 24 * 5; i++) world.update(1 / 24, () => wins, () => null, 0, 0);
     const surf = new Cairo.ImageSurface(Cairo.Format.ARGB32, 1280, 720);
     const cr = new Cairo.Context(surf);
     const renderer = new SnowRenderer();
     renderer.renderWorld(cr, world);
+    renderer.drawGlint(cr, 11);
     cr.$dispose();
     renderer.destroy();
 }

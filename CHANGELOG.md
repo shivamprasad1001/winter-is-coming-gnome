@@ -5,7 +5,7 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
-- Frozen window edges: frost and ice crystals slowly grow inward from the edges of open windows. Toggle it from the ❄ menu or Preferences (`frost-edges` setting, off by default). Frost is hidden behind windows in front, skips fullscreen windows, and disappears briefly while a window is moved or resized so it never lags behind.
+- Frozen window edges: a calm, frosted-glass rim with fine grain and soft corner glow slowly fades in around open windows, with slowly twinkling glints and small icicles hanging from each window's bottom edge. Toggle it from the ❄ menu or Preferences (`frost-edges` setting, off by default). Frost is hidden behind windows in front, skips fullscreen windows, works independently of the snow-on-windows setting, and is drawn once and animated with actor opacity so it costs almost nothing while idle.
 
 ## [1.0.0] - 2026-11-27
 

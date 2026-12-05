@@ -441,140 +441,116 @@ export default class WinterIsComingExtension extends Extension {
     _syncFrost() {
         if (!this._frostGroup) return;
         const D = Cfg.FrostDepth;
+        const GLINT = 11;
+        const world = this._world;
 
         for (const [id, entry] of this._frostStrips.entries()) {
-            if (!this._world.frost.has(id)) {
+            if (!world.frost.has(id)) {
                 for (const a of entry.actors) a.destroy();
+                for (const g of entry.glints) g.destroy();
                 this._frostStrips.delete(id);
             }
         }
 
-        for (const [id, f] of this._world.frost.entries()) {
+        const groundTop = world.groundIsTaskbar ? world.ground.topY : world.h;
+
+        for (const [id, f] of world.frost.entries()) {
             let entry = this._frostStrips.get(id);
             if (!entry) {
                 const actors = [0, 1, 2, 3].map((side) => new StripDrawingArea((cr) => {
                     const fr = this._world?.frost.get(id);
                     if (fr && this._renderer) this._renderer.drawFrostSide(cr, fr, side);
                 }));
+                const icicles = new StripDrawingArea((cr) => {
+                    const fr = this._world?.frost.get(id);
+                    if (fr && this._renderer) this._renderer.drawIcicles(cr, fr);
+                });
+                icicles.set_pivot_point(0.5, 0);
+                actors.push(icicles);
                 for (const a of actors) this._frostGroup.add_child(a);
-                entry = { actors, f: null, hidden: true };
+
+                const glints = [];
+                for (let i = 0; i < f.glints.length / 5; i++) {
+                    const g = new StripDrawingArea((cr) => this._renderer?.drawGlint(cr, GLINT));
+                    g.set_size(GLINT, GLINT);
+                    g.set_opacity(0);
+                    this._frostGroup.add_child(g);
+                    glints.push(g);
+                }
+                entry = { actors, glints, f: null, hidden: true, opacity: -1, geom: '', hangs: true };
                 this._frostStrips.set(id, entry);
             }
 
-            // Hide while the window is being moved or resized so the frost never lags behind it.
-            const hide = f.step === 0 || this._world.t < f.hideUntil;
-            if (hide) {
+            const alpha = f.alpha;
+            if (alpha <= 0.003 || world.t < f.hideUntil) {
                 if (!entry.hidden) {
                     for (const a of entry.actors) a.hide();
+                    for (const g of entry.glints) g.hide();
                     entry.hidden = true;
                 }
                 continue;
             }
 
-            if (entry.gl !== f.l || entry.gt !== f.t || entry.gw !== f.w || entry.gh !== f.h) {
-                entry.gl = f.l;
-                entry.gt = f.t;
-                entry.gw = f.w;
-                entry.gh = f.h;
-                const geom = [
+            const geom = `${f.l},${f.t},${f.w},${f.h}`;
+            const needPaint = entry.hidden || entry.f !== f || f.dirty;
+            if (entry.geom !== geom || entry.f !== f) {
+                entry.geom = geom;
+                const rects = [
                     [f.l, f.t, f.w, D],
                     [f.l, f.t + f.h - D, f.w, D],
                     [f.l, f.t, D, f.h],
                     [f.l + f.w - D, f.t, D, f.h],
+                    [f.l, f.t + f.h, f.w, Cfg.IcicleMax + 4],
                 ];
-                for (let i = 0; i < 4; i++) {
-                    const a = entry.actors[i];
-                    const [x, y, w, h] = geom[i];
-                    a.set_position(x, y);
-                    a.set_size(Math.max(1, w), Math.max(1, h));
+                for (let i = 0; i < rects.length; i++) {
+                    entry.actors[i].set_position(rects[i][0], rects[i][1]);
+                    entry.actors[i].set_size(Math.max(1, rects[i][2]), Math.max(1, rects[i][3]));
+                }
+                // Icicles would hang over the dock or off the screen, so skip them there.
+                entry.hangs = f.t + f.h < groundTop - 12;
+                for (let i = 0; i < entry.glints.length; i++) {
+                    entry.glints[i].set_position(
+                        Math.round(f.l + f.glints[i * 5] - GLINT / 2),
+                        Math.round(f.t + f.glints[i * 5 + 1] - GLINT / 2)
+                    );
                 }
             }
 
-            if (entry.hidden || entry.f !== f || f.dirty) {
-                for (const a of entry.actors) {
-                    a.show();
-                    a.queue_repaint();
+            if (needPaint) {
+                for (let i = 0; i < 5; i++) {
+                    if (i === 4 && !entry.hangs) continue;
+                    entry.actors[i].show();
+                    entry.actors[i].queue_repaint();
                 }
+                if (!entry.hangs) entry.actors[4].hide();
                 entry.hidden = false;
                 entry.f = f;
                 f.dirty = false;
             }
-        }
-    }
 
-    _syncPilesAndWires(allowPileRepaint) {
-        if (!this._pilesGroup || !this._groundStrip) return;
-        const g = this._world.ground;
-        if (g.renderDirty && allowPileRepaint) {
-            this._syncGroundGeometry();
-            this._groundStrip.queue_repaint();
-            g.renderDirty = false;
-        }
-
-        for (const [id, entry] of this._winStrips.entries()) {
-            if (!this._world.piles.has(id)) {
-                entry.actor.destroy();
-                this._winStrips.delete(id);
-            }
-        }
-
-        const lightsOn = this._world.lightsOn;
-        for (const [id, pile] of this._world.piles.entries()) {
-            const ls = lightsOn ? this._world.lights.get(id) : null;
-            const hasContent = lightsOn || pile.total > 0.3;
-
-            let entry = this._winStrips.get(id);
-            if (!hasContent && !pile.renderDirty) {
-                if (entry && entry.actor.visible) entry.actor.hide();
-                continue;
+            // Smooth fade-in is just actor opacity; the icicles also lengthen as they freeze.
+            const op = Math.round(255 * alpha);
+            if (op !== entry.opacity) {
+                entry.opacity = op;
+                for (const a of entry.actors) a.set_opacity(op);
+                entry.actors[4].set_scale(1, 0.35 + 0.65 * alpha);
             }
 
-            if (!entry) {
-                const stripId = id;
-                const actor = new StripDrawingArea((cr) => {
-                    const p = this._world?.piles.get(stripId);
-                    const s = this._world?.lightsOn ? this._world.lights.get(stripId) : null;
-                    if (!p || !this._renderer) return;
-                    const ox = p.minX;
-                    const oy = p.topY - PILE_TOP_PAD;
-                    this._renderer.drawPile(cr, p, ox, oy);
-                    if (s) this._renderer.drawWire(cr, s, ox, oy);
-                });
-                this._pilesGroup.add_child(actor);
-                entry = { actor, x: NaN, y: NaN, width: 0, height: 0, hadWire: false, forceRepaint: true };
-                this._winStrips.set(id, entry);
-            }
-
-            const stripX = pile.minX;
-            const stripY = pile.topY - PILE_TOP_PAD;
-            const stripW = Math.max(1, pile.width);
-            const stripH = PILE_TOP_PAD + (lightsOn ? PILE_EXTRA_BOTTOM : 4);
-
-            const sizeChanged = entry.width !== stripW || entry.height !== stripH;
-            if (entry.x !== stripX || entry.y !== stripY) {
-                entry.actor.set_position(stripX, stripY);
-                entry.x = stripX;
-                entry.y = stripY;
-            }
-            if (sizeChanged) {
-                entry.actor.set_size(stripW, stripH);
-                entry.width = stripW;
-                entry.height = stripH;
-                entry.forceRepaint = true;
-            }
-            if (entry.hadWire !== Boolean(ls)) {
-                entry.hadWire = Boolean(ls);
-                entry.forceRepaint = true;
-            }
-
-            if (!entry.actor.visible) entry.actor.show();
-
-            const wireDirty = Boolean(ls && ls.wireDirty);
-            if (entry.forceRepaint || wireDirty || (pile.renderDirty && allowPileRepaint)) {
-                entry.actor.queue_repaint();
-                entry.forceRepaint = false;
-                pile.renderDirty = false;
-                if (ls) ls.wireDirty = false;
+            // Slow twinkling glints, hidden when a window in front covers them.
+            for (let i = 0; i < entry.glints.length; i++) {
+                const g = entry.glints[i];
+                const gx = f.l + f.glints[i * 5];
+                const gy = f.t + f.glints[i * 5 + 1];
+                const covered = f.occ.some((o) => gx >= o.l && gx < o.r && gy >= o.t && gy < o.b);
+                const ph = f.glints[i * 5 + 4] + world.t / f.glints[i * 5 + 3];
+                const tw = Math.max(0, Math.sin(ph * Math.PI * 2));
+                const gop = covered ? 0 : Math.round(235 * Math.pow(tw, 4) * alpha);
+                if (gop > 0) {
+                    if (!g.visible) g.show();
+                    g.set_opacity(gop);
+                } else if (g.visible) {
+                    g.hide();
+                }
             }
         }
     }

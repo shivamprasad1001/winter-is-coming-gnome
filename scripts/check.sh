@@ -25,6 +25,7 @@ gnome-extensions pack "$root" \
   --out-dir "$tmp_pack" \
   --extra-source=prefs.js \
   --extra-source=lib \
+  --extra-source=assets \
   --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.winter-is-coming.gschema.xml
 echo "    OK  $(basename "$tmp_pack"/*.shell-extension.zip)"

@@ -47,6 +47,7 @@ gnome-extensions pack "$src" \
   --out-dir "$tmp" \
   --extra-source=prefs.js \
   --extra-source=lib \
+  --extra-source=assets \
   --extra-source=LICENSE \
   --schema=schemas/org.gnome.shell.extensions.winter-is-coming.gschema.xml
 

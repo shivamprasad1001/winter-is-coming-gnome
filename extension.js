@@ -6,7 +6,7 @@ import St from 'gi://St';
 import { Extension } from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
-import { Cfg, SNOW_AMOUNTS, SnowWorld } from './lib/snowWorld.js';
+import { Cfg, FROST_STYLES, SNOW_AMOUNTS, SNOW_STYLES, SnowWorld } from './lib/snowWorld.js';
 import { SnowRenderer } from './lib/renderer.js';
 import { FlakeLayerEffect, GpuSpriteAtlas } from './lib/gpuSprites.js';
 import { GuideDialog, WinterIndicator } from './lib/indicator.js';
@@ -58,6 +58,10 @@ export default class WinterIsComingExtension extends Extension {
         this._world = new SnowWorld(stageW, stageH);
         this._world.lightsOn = this._settings.get_boolean('fairy-lights');
         this._world.frostOn = this._settings.get_boolean('frost-edges');
+        const configuredSnowStyle = this._settings.get_string('snow-style');
+        this._world.snowStyle = SNOW_STYLES.includes(configuredSnowStyle) ? configuredSnowStyle : 'classic';
+        const configuredFrostStyle = this._settings.get_string('frost-style');
+        this._world.frostStyle = FROST_STYLES.includes(configuredFrostStyle) ? configuredFrostStyle : 'frosted';
         this._world.windowSnow = this._snowOnWindows;
         this._renderer = new SnowRenderer();
         this._atlas = new GpuSpriteAtlas();
@@ -164,6 +168,23 @@ export default class WinterIsComingExtension extends Extension {
             this._settings.connect('changed::snow-on-windows', () => {
                 this._snowOnWindows = this._settings.get_boolean('snow-on-windows');
                 if (this._world) this._world.windowSnow = this._snowOnWindows;
+            }),
+            this._settings.connect('changed::snow-style', () => {
+                if (!this._world) return;
+                const key = this._settings.get_string('snow-style');
+                if (SNOW_STYLES.includes(key)) {
+                    this._world.snowStyle = key;
+                    this._indicator?.syncState();
+                }
+            }),
+            this._settings.connect('changed::frost-style', () => {
+                if (!this._world) return;
+                const key = this._settings.get_string('frost-style');
+                if (FROST_STYLES.includes(key)) {
+                    this._world.frostStyle = key;
+                    for (const f of this._world.frost.values()) f.dirty = true;
+                    this._indicator?.syncState();
+                }
             }),
         ];
 
@@ -279,12 +300,33 @@ export default class WinterIsComingExtension extends Extension {
         return this._snowAmount;
     }
 
+    get snowStyle() {
+        return this._world ? this._world.snowStyle : 'classic';
+    }
+
+    setSnowStyle(key) {
+        if (!SNOW_STYLES.includes(key) || !this._world) return;
+        this._world.snowStyle = key;
+        this._settings?.set_string('snow-style', key);
+    }
+
     get lightsOn() {
         return this._world ? this._world.lightsOn : false;
     }
 
     get frostOn() {
         return this._world ? this._world.frostOn : false;
+    }
+
+    get frostStyle() {
+        return this._world ? this._world.frostStyle : 'frosted';
+    }
+
+    setFrostStyle(key) {
+        if (!FROST_STYLES.includes(key) || !this._world) return;
+        this._world.frostStyle = key;
+        for (const f of this._world.frost.values()) f.dirty = true;
+        this._settings?.set_string('frost-style', key);
     }
 
     setFrostOn(on) {
@@ -544,7 +586,7 @@ export default class WinterIsComingExtension extends Extension {
                     const fr = this._world?.frost.get(id);
                     const en = this._frostStrips.get(id);
                     if (fr && en && this._renderer) {
-                        this._renderer.drawFrostWindow(cr, fr, en.hangs);
+                        this._renderer.drawFrostWindow(cr, fr, en.hangs, this._world.frostStyle);
                     }
                 });
                 actor.hide();

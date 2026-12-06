@@ -1,5 +1,5 @@
 import Cairo from 'cairo';
-import { Cfg, FrostEdge, SNOW_AMOUNTS, SnowWorld, Snowball } from '../lib/snowWorld.js';
+import { Cfg, FROST_STYLES, FrostEdge, SNOW_AMOUNTS, SNOW_STYLES, SnowWorld, Snowball } from '../lib/snowWorld.js';
 import { SnowRenderer } from '../lib/renderer.js';
 
 function assert(cond, msg) {
@@ -209,7 +209,11 @@ function testFrostedEdges() {
     const surf = new Cairo.ImageSurface(Cairo.Format.ARGB32, 1280, 720);
     const cr = new Cairo.Context(surf);
     const renderer = new SnowRenderer();
-    renderer.renderWorld(cr, world);
+    assert(SNOW_STYLES.length === 3 && FROST_STYLES.length === 3, 'Three snow styles and three frost styles defined');
+    for (const style of FROST_STYLES) {
+        world.frostStyle = style;
+        renderer.renderWorld(cr, world);
+    }
     renderer.drawGlint(cr, 11);
     cr.$dispose();
     renderer.destroy();

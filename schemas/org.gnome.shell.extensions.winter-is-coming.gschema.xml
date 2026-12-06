@@ -5,6 +5,16 @@
     <value nick="medium" value="1"/>
     <value nick="heavy" value="2"/>
   </enum>
+  <enum id="org.gnome.shell.extensions.winter-is-coming.SnowStyle">
+    <value nick="classic" value="0"/>
+    <value nick="crystal" value="1"/>
+    <value nick="flurry" value="2"/>
+  </enum>
+  <enum id="org.gnome.shell.extensions.winter-is-coming.FrostStyle">
+    <value nick="frosted" value="0"/>
+    <value nick="crystalline" value="1"/>
+    <value nick="blizzard" value="2"/>
+  </enum>
 
   <schema id="org.gnome.shell.extensions.winter-is-coming"
           path="/org/gnome/shell/extensions/winter-is-coming/">
@@ -12,6 +22,16 @@
       <default>'medium'</default>
       <summary>Snowflake density</summary>
       <description>Controls the target number of active snowflakes on screen (light, medium, or heavy).</description>
+    </key>
+    <key name="snow-style" enum="org.gnome.shell.extensions.winter-is-coming.SnowStyle">
+      <default>'classic'</default>
+      <summary>Snowflake style</summary>
+      <description>Visual shape of falling snowflakes (classic soft discs, star crystals, or sparkle flurry).</description>
+    </key>
+    <key name="frost-style" enum="org.gnome.shell.extensions.winter-is-coming.FrostStyle">
+      <default>'frosted'</default>
+      <summary>Frozen window edge style</summary>
+      <description>Visual style of frozen window edges (frosted glass, ice crystals, or heavy snow rim).</description>
     </key>
     <key name="fairy-lights" type="b">
       <default>false</default>

@@ -5,8 +5,26 @@ import { ExtensionPreferences } from 'resource:///org/gnome/Shell/Extensions/js/
 
 const AMOUNT_OPTIONS = ['light', 'medium', 'heavy'];
 const AMOUNT_LABELS = ['Light (80 flakes)', 'Medium (160 flakes)', 'Heavy (320 flakes)'];
+const SNOW_STYLE_OPTIONS = ['classic', 'crystal', 'flurry'];
+const SNOW_STYLE_LABELS = ['Soft flakes', 'Star crystals', 'Sparkle flurry'];
+const FROST_STYLE_OPTIONS = ['frosted', 'crystalline', 'blizzard'];
+const FROST_STYLE_LABELS = ['Frosted glass', 'Ice crystals', 'Heavy snow rim'];
 
 export default class WinterIsComingPreferences extends ExtensionPreferences {
+    _addComboRow(group, settings, key, title, subtitle, options, labels) {
+        const list = new Gtk.StringList();
+        for (const label of labels) list.append(label);
+        const row = new Adw.ComboRow({ title, subtitle, model: list });
+        const curIdx = options.indexOf(settings.get_string(key));
+        row.set_selected(curIdx >= 0 ? curIdx : 0);
+        row.connect('notify::selected', () => {
+            const idx = row.get_selected();
+            if (idx >= 0 && idx < options.length)
+                settings.set_string(key, options[idx]);
+        });
+        group.add(row);
+    }
+
     fillPreferencesWindow(window) {
         const settings = this.getSettings('org.gnome.shell.extensions.winter-is-coming');
         const page = new Adw.PreferencesPage({
@@ -18,22 +36,24 @@ export default class WinterIsComingPreferences extends ExtensionPreferences {
             title: 'Snowfall',
             description: 'Customize snowfall density and desktop interactions.',
         });
-        const amountList = new Gtk.StringList();
-        for (const label of AMOUNT_LABELS) amountList.append(label);
-        const amountRow = new Adw.ComboRow({
-            title: 'Snow amount',
-            subtitle: 'Lower density uses less compositor CPU',
-            model: amountList,
-        });
-        const curAmount = settings.get_string('snow-amount');
-        const curIdx = AMOUNT_OPTIONS.indexOf(curAmount);
-        amountRow.set_selected(curIdx >= 0 ? curIdx : 1);
-        amountRow.connect('notify::selected', () => {
-            const idx = amountRow.get_selected();
-            if (idx >= 0 && idx < AMOUNT_OPTIONS.length)
-                settings.set_string('snow-amount', AMOUNT_OPTIONS[idx]);
-        });
-        snowGroup.add(amountRow);
+        this._addComboRow(
+            snowGroup,
+            settings,
+            'snow-amount',
+            'Snow amount',
+            'Lower density uses less compositor CPU',
+            AMOUNT_OPTIONS,
+            AMOUNT_LABELS
+        );
+        this._addComboRow(
+            snowGroup,
+            settings,
+            'snow-style',
+            'Snow style',
+            'Choose how falling snowflakes look',
+            SNOW_STYLE_OPTIONS,
+            SNOW_STYLE_LABELS
+        );
 
         const winSnowRow = new Adw.SwitchRow({
             title: 'Settle snow on windows',
@@ -55,6 +75,15 @@ export default class WinterIsComingPreferences extends ExtensionPreferences {
         });
         settings.bind('frost-edges', frostRow, 'active', Gio.SettingsBindFlags.DEFAULT);
         snowGroup.add(frostRow);
+        this._addComboRow(
+            snowGroup,
+            settings,
+            'frost-style',
+            'Frozen edge style',
+            'Choose between frosted glass, ice crystals, or heavy snow rim',
+            FROST_STYLE_OPTIONS,
+            FROST_STYLE_LABELS
+        );
         page.add(snowGroup);
 
         const musicGroup = new Adw.PreferencesGroup({
@@ -103,7 +132,7 @@ export default class WinterIsComingPreferences extends ExtensionPreferences {
         });
         clearButton.connect('clicked', () => {
             settings.set_string('music-track-uri', '');
-            trackRow.subtitle = 'No song selected';
+            trackRow.subtitle = this._trackDescription('');
         });
         trackRow.add_suffix(clearButton);
         musicGroup.add(trackRow);
@@ -166,7 +195,7 @@ export default class WinterIsComingPreferences extends ExtensionPreferences {
     }
 
     _trackDescription(uri) {
-        if (!uri) return 'No song selected';
+        if (!uri) return 'Default: Merry Christmas (built-in)';
         try {
             const file = Gio.File.new_for_uri(uri);
             return file.get_basename() || 'Selected local audio file';

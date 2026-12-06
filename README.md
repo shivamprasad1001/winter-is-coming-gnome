@@ -8,7 +8,7 @@ Snow that settles on your windows, snowballs you can roll, snowmen you can build
 [![CI](https://github.com/shivamprasad1001/winter-is-coming-gnome/actions/workflows/ci.yml/badge.svg)](https://github.com/shivamprasad1001/winter-is-coming-gnome/actions/workflows/ci.yml)
 [![GNOME Shell](https://img.shields.io/badge/GNOME%20Shell-45--51-4a86cf?logo=gnome&logoColor=white)](#requirements)
 [![Wayland and X11](https://img.shields.io/badge/Wayland%20%26%20X11-supported-2ea44f)](#requirements)
-[![Version](https://img.shields.io/badge/version-1.0.0-informational)](CHANGELOG.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-informational)](CHANGELOG.md)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
 [Install](#-installation) · [Features](#-features) · [Controls](#-controls) · [Architecture](#-architecture) · [Contributing](#-contributing)
@@ -45,7 +45,7 @@ It runs fully offline. No telemetry, no network requests, no downloads.
 | ⚪ | **Snowballs** | Slide the mouse sideways over snow to roll a ball. Push balls into each other, or click and drag to carry and throw them. |
 | ⛄ | **Snowmen** | Stack three balls to build a snowman with coal eyes, a carrot nose, a smile, a red scarf, buttons and stick arms. |
 | ✨ | **Fairy lights** | Twinkling coloured bulbs on a swinging wire along the top of every window. |
-| 🧊 | **Frozen window edges** | A calm frosted-glass rim with fine grain slowly fades in around your windows, with twinkling glints and small icicles along the bottom edge. Hidden behind windows in front and skipped for fullscreen. Drawn once and animated with opacity, so it costs almost nothing while idle. |
+| 🧊 | **Frozen window edges** | A calm frosted-glass rim with fine grain slowly fades in around your windows, with glints and small icicles along the bottom edge. Hidden behind windows in front and skipped for fullscreen. Drawn once into a cached layer and animated with opacity, so it costs almost nothing while idle. |
 | 🎵 | **Local music** | Pick an audio file already on your device and control it from the top bar. File, autoplay and volume are remembered. |
 | ⚡ | **Low overhead** | GPU-batched `Cogl.Texture2D` sprites for flakes and bulbs, plus dirty-checked narrow Cairo strips for snow piles and snowballs. |
 | 🧩 | **Native integration** | Top-bar menu, GTK4 / Libadwaita preferences, GSettings persistence, and automatic hiding during the Overview and lock screen. |

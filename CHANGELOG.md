@@ -4,8 +4,15 @@ All notable changes to this project will be documented in this file.
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-06
+
 ### Added
-- Frozen window edges: a calm, frosted-glass rim with fine grain and soft corner glow slowly fades in around open windows, with slowly twinkling glints and small icicles hanging from each window's bottom edge. Toggle it from the ❄ menu or Preferences (`frost-edges` setting, off by default). Frost is hidden behind windows in front, skips fullscreen windows, works independently of the snow-on-windows setting, and is drawn once and animated with actor opacity so it costs almost nothing while idle.
+- Frozen window edges: a calm, frosted-glass rim with fine grain, soft corner glow, glints, and small icicles hanging from each window's bottom edge slowly fades in around open windows. Toggle it from the ❄ menu or Preferences (`frost-edges` setting, off by default). Hidden behind windows in front, skips fullscreen windows, and works independently of the snow-on-windows setting.
+
+### Fixed
+- Restored `_syncPilesAndWires` in `extension.js` so the 24 fps frame timer no longer stops on the first frame, and ensured snowfall, snowballs, and fairy lights continue updating when `frost-edges` is on and `snow-on-windows` is off.
+- Consolidated per-window frost into a single cached `St.DrawingArea` actor with static glints, removed per-frame allocations and property updates when idle, reused occlusion objects, and debounced window resize rebuilds by 300 ms.
+- Stabilized the `Moving window clears its snow pile` unit test and added regression tests for idle frost dirtiness and resize debouncing.
 
 ## [1.0.0] - 2026-11-27
 

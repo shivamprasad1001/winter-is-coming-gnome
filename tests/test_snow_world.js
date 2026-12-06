@@ -27,30 +27,37 @@ function testFlakesAndPiles() {
 }
 
 function testOcclusionAndWindowFling() {
-    const world = new SnowWorld(1280, 720);
-    // Window 1 in front overlaps left side of window 2
-    let wins = [
-        { id: 1, l: 100, t: 100, r: 450, b: 400, width: 350 },
-        { id: 2, l: 300, t: 200, r: 800, b: 550, width: 500 },
-    ];
-    world.update(0.1, () => wins, () => null, 0, 0);
-    const p2 = world.piles.get(2);
-    assert(p2.occ[0] === 1, 'Occluded left edge of back window is marked hidden');
-    assert(p2.occ[p2.count - 1] === 0, 'Exposed right edge of back window is not occluded');
+    const prevTarget = Cfg.TargetFlakes;
+    Cfg.TargetFlakes = 0;
+    try {
+        const world = new SnowWorld(1280, 720);
+        world.flakes.length = 0;
+        // Window 1 in front overlaps left side of window 2
+        let wins = [
+            { id: 1, l: 100, t: 100, r: 450, b: 400, width: 350 },
+            { id: 2, l: 300, t: 200, r: 800, b: 550, width: 500 },
+        ];
+        world.update(0.1, () => wins, () => null, 0, 0);
+        const p2 = world.piles.get(2);
+        assert(p2.occ[0] === 1, 'Occluded left edge of back window is marked hidden');
+        assert(p2.occ[p2.count - 1] === 0, 'Exposed right edge of back window is not occluded');
 
-    const p1 = world.piles.get(1);
-    for (let c = 10; c < 50; c++) p1.add(c, 10);
-    const beforeTotal = p1.total;
-    assert(beforeTotal > 0, 'Added snow to front window');
+        const p1 = world.piles.get(1);
+        for (let c = 10; c < 50; c++) p1.add(c, 10);
+        const beforeTotal = p1.total;
+        assert(beforeTotal > 0, 'Added snow to front window');
 
-    // Move window 1 -> flings snow off as clumps
-    wins = [
-        { id: 1, l: 160, t: 120, r: 510, b: 420, width: 350 },
-        { id: 2, l: 300, t: 200, r: 800, b: 550, width: 500 },
-    ];
-    world.update(0.1, () => wins, () => null, 0, 0);
-    assert(p1.total === 0, 'Moving window clears its snow pile');
-    assert(world.flakes.some((f) => f.clump), 'Moving window spawns falling snow clumps');
+        // Move window 1 -> flings snow off as clumps
+        wins = [
+            { id: 1, l: 160, t: 120, r: 510, b: 420, width: 350 },
+            { id: 2, l: 300, t: 200, r: 800, b: 550, width: 500 },
+        ];
+        world.update(0.1, () => wins, () => null, 0, 0);
+        assert(p1.total === 0, 'Moving window clears its snow pile');
+        assert(world.flakes.some((f) => f.clump), 'Moving window spawns falling snow clumps');
+    } finally {
+        Cfg.TargetFlakes = prevTarget;
+    }
 }
 
 function testRollPushStackSnowman() {
@@ -141,12 +148,28 @@ function testFrostedEdges() {
         assert(f2.icicles[i + 2] <= Cfg.IcicleMax && f2.icicles[i] > 0 && f2.icicles[i] < f2.w, 'Icicles stay within the window width and max length');
     }
 
-    // Size change regenerates the frost but keeps it frozen, fading back in gently.
+    // Once fully faded in and painted, stationary windows must never mark frost dirty per frame.
+    const f1 = world.frost.get(1);
+    f1.dirty = false;
+    f2.dirty = false;
+    const occ0 = f2.occ[0];
+    for (let i = 0; i < 60; i++) {
+        world.update(1 / 24, () => wins, () => null, 0, 0);
+        assert(!f1.dirty && !f2.dirty, 'Settled frost does not mark itself dirty on idle frames');
+        assert(f2.occ[0] === occ0, 'Occlusion entries are reused instead of recreated each frame');
+    }
+
+    // Size changes are debounced: frost stays hidden without rebuilding while resizing.
+    const resizingStep = wins.map((w) => (w.id === 2 ? { ...w, r: 730, width: 630 } : w));
+    world.update(0.1, () => resizingStep, () => null, 0, 0);
+    assert(world.frost.get(2) === f2 && world.t < f2.hideUntil, 'Resize hides frost without immediate rebuild');
+
     const resized = wins.map((w) => (w.id === 2 ? { ...w, r: 760, width: 660 } : w));
     world.update(0.1, () => resized, () => null, 0, 0);
-    world.update(0.1, () => resized, () => null, 0, 0);
+    assert(world.frost.get(2) === f2, 'Frost is still debounced before 300 ms at stable size');
+    for (let i = 0; i < 3; i++) world.update(0.1, () => resized, () => null, 0, 0);
     const f2b = world.frost.get(2);
-    assert(f2b !== f2 && f2b.w === 660 && f2b.grow === 1, 'Resized window keeps its frost');
+    assert(f2b !== f2 && f2b.w === 660 && f2b.grow === 1, 'Resized window rebuilds frost after debounce');
     assert(f2b.alpha < 1, 'Resized window frost fades back in');
 
     // Moving a window briefly hides its frost.
@@ -159,13 +182,23 @@ function testFrostedEdges() {
     world.update(0.1, () => wins, () => null, 0, 0);
     assert(world.frost.size === 0, 'Turning frost off removes it');
 
-    // Frost is independent of the "settle snow on windows" setting.
+    // Frost is independent of "settle snow on windows"; snowfall, snowballs and lights still update.
     const solo = new SnowWorld(1280, 720);
     solo.frostOn = true;
     solo.windowSnow = false;
-    for (let i = 0; i < 6; i++) solo.update(0.1, () => wins, () => null, 0, 0);
+    solo.lightsOn = true;
+    const probeFlake = solo.flakes[0];
+    probeFlake.y = 50;
+    const startY = probeFlake.y;
+    for (let c = 10; c < 60; c++) solo.ground.add(c, 10);
+    solo.update(1 / 24, () => wins, () => null, 60, solo.ground.topY - 2);
+    assert(probeFlake.y > startY, 'Snowfall updates when frost is on and window snow is off');
+    solo.update(1 / 24, () => wins, () => null, 95, solo.ground.topY - 2);
+    assert(solo.balls.length >= 1, 'Ground snowballs update when frost is on and window snow is off');
+    for (let i = 0; i < 4; i++) solo.update(1 / 24, () => wins, () => null, 95, solo.ground.topY - 2);
     assert(solo.frost.has(1) && solo.frost.has(2), 'Frost works with window snow turned off');
     assert(solo.piles.size === 0, 'No snow piles are created when window snow is off');
+    assert(solo.lights.has(1) && solo.lights.has(2), 'Fairy lights update when window snow is off');
 
     const a = new FrostEdge(0, 0, 400, 300, 42);
     const b = new FrostEdge(0, 0, 400, 300, 42);
